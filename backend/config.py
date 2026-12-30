@@ -26,27 +26,12 @@ class Settings(BaseSettings):
     admin_email: str = ""
     admin_password: str = ""
 
-    # Require a student to click an emailed link before they can sign in.
-    #
-    # Default OFF on purpose. Resend's free tier delivers only to the one
-    # address the account was registered with, so with this on, nobody but
-    # the owner can complete sign-up — at a public demo the app would look
-    # broken. Turn it on once a domain is verified in Resend.
-    require_email_verification: bool = False
-
     resend_api_key: str = ""
     resend_from: str = "EdvVoice <onboarding@resend.dev>"
 
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""
     cloudinary_api_secret: str = ""
-
-    # Server-side speech to text, used when the browser cannot transcribe.
-    # Set either provider; Cloudflare is preferred if both are present.
-    # Without one the app still works — students type instead.
-    cloudflare_account_id: str = ""
-    cloudflare_api_token: str = ""
-    groq_api_key: str = ""
 
     @property
     def allowed_origins(self) -> list[str]:

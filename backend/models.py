@@ -11,7 +11,7 @@ the ALTER TABLE statements that bring a Postgres database up to date.
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
@@ -28,10 +28,6 @@ class Student(Base):
     student_name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(150), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), default="")  # added
-    # added — False until the student clicks the link emailed at sign-up.
-    # Only enforced when REQUIRE_EMAIL_VERIFICATION is on, so the column can
-    # exist without changing behaviour.
-    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
 
     complaints: Mapped[list["Complaint"]] = relationship(back_populates="student")
 
@@ -164,30 +160,3 @@ class PasswordResetToken(Base):
     user_id: Mapped[int] = mapped_column(Integer, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     used_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
-
-
-class EmailVerificationToken(Base):
-    """Added table — holds the one-time code emailed at sign-up.
-
-    `token` stores a bcrypt hash of the code, never the six digits. A
-    code is short-lived and low-entropy, so anyone reading the table would
-    otherwise be able to complete a pending sign-up.
-
-    `attempts` is what makes six digits safe. A million combinations is
-    trivial to script through, so the code is burned after five wrong
-    guesses and the student has to request a new one.
-
-    Kept separate from password_reset_tokens: the two have different
-    lifetimes and conflating them would let one be replayed as the other.
-    """
-
-    __tablename__ = "email_verification_tokens"
-
-    token_id: Mapped[int] = mapped_column(primary_key=True)
-    # Named `token` for continuity with the table's first version; it holds
-    # a bcrypt hash of the code, not the code.
-    token: Mapped[str] = mapped_column("token", String(120), index=True)
-    student_id: Mapped[int] = mapped_column(ForeignKey("students.student_id"), index=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
-    attempts: Mapped[int] = mapped_column(Integer, default=0)  # added

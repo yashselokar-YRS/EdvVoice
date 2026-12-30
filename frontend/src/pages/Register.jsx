@@ -27,18 +27,12 @@ export default function Register() {
     setBusy(true)
     setError('')
     try {
-      const result = await signUp({
+      const user = await signUp({
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
       })
-
-      if (result?.verification_required) {
-        const to = result.email || form.email.trim()
-        navigate(`/verify-email?email=${encodeURIComponent(to)}`)
-        return
-      }
-      navigate(result.role === 'admin' ? '/admin' : '/app')
+      navigate(user.role === 'admin' ? '/admin' : '/app')
     } catch (err) {
       setError(err.message)
     } finally {

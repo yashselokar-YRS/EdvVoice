@@ -48,8 +48,8 @@ export default function ForgotPassword() {
           </div>
           <h2 className="text-3xl font-bold tracking-tight text-ink">Check your inbox</h2>
           <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-            A reset link is on its way to <span className="font-semibold text-ink">{email}</span>.
-            It works once and expires in 30 minutes.
+            If an account exists for <span className="font-semibold text-ink">{email}</span>, a reset link is on its way.
+            The link works once and expires in 30 minutes.
           </p>
         </div>
 

@@ -11,9 +11,6 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  // An unconfirmed account is a fixable state, not a dead end — offer the
-  // resend rather than leaving the student stuck on the error.
-  const [unverified, setUnverified] = useState(false)
   const { signIn } = useAuth()
   const navigate = useNavigate()
 
@@ -26,13 +23,11 @@ export default function Login() {
 
     setBusy(true)
     setError('')
-    setUnverified(false)
     try {
       const user = await signIn(email.trim(), password)
       navigate(user.role === 'admin' ? '/admin' : '/app')
     } catch (err) {
       setError(err.message)
-      if (err.message.toLowerCase().includes('confirm your email')) setUnverified(true)
     } finally {
       setBusy(false)
     }
@@ -47,17 +42,6 @@ export default function Login() {
 
       <form onSubmit={handleSubmit} className="mt-9 space-y-5">
         {error && <Notice tone="error">{error}</Notice>}
-
-        {unverified && (
-          <button
-            type="button"
-            onClick={() => navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`)}
-            className="w-full rounded-xl bg-purple-50 px-4 py-3 text-sm font-semibold text-purple-600
-                       transition hover:bg-purple-100"
-          >
-            Enter my confirmation code
-          </button>
-        )}
 
         <div>
           <label htmlFor="email" className="mb-2 block text-sm font-semibold text-ink">Email address</label>

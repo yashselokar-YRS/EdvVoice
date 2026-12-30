@@ -14,9 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
 from config import settings
-from database import DATABASE_URL, Base, SessionLocal, engine, ensure_columns
+from database import DATABASE_URL, Base, SessionLocal, engine
 from routers import auth, complaints, uploads
-from services import nlp, transcribe
 from security import hash_password
 
 # Importing models registers every table on Base before create_all runs.
@@ -66,7 +65,6 @@ async def lifespan(app: FastAPI):
     # Fine while the schema is still settling. Switch to Alembic migrations
     # once it stops changing, so you stop losing data on every change.
     Base.metadata.create_all(bind=engine)
-    ensure_columns()
     _bootstrap_admin()
     yield
 
@@ -99,13 +97,5 @@ def health():
         "database": DATABASE_URL.split("://")[0],
         "resend": bool(settings.resend_api_key),
         "cloudinary": settings.cloudinary_configured,
-        # True when the trained classifier loaded; False means the app is
-        # running on keyword rules. Check this after a deploy.
-        "ml_classifier": nlp.model_is_active(),
-        # True when the server can transcribe a recording itself, which is
-        # what lets voice work in browsers that cannot. The name says which
-        # provider is wired up.
-        "transcription": transcribe.is_configured(),
-        "transcription_provider": transcribe.provider_name(),
         "origins": settings.allowed_origins,
     }

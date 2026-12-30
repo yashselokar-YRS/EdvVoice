@@ -104,18 +104,3 @@ async def send_status_change(to: str, reference: str, title: str, status: str) -
       <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#4B5563;">{title}</p>
       {_button(f"{settings.app_url}/app/complaints/{reference}", "See the details")}"""
     await send(to, f"Complaint {reference} is now {status}", _shell(f"Update on {reference}", body))
-
-
-async def send_email_otp(to: str, name: str, code: str) -> None:
-    body = f"""
-      <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#4B5563;">
-        Hello {name}, enter this code on the EdvVoice sign-up page to confirm
-        your email. It expires in 10 minutes.
-      </p>
-      <p style="margin:0 0 24px;font-size:40px;font-weight:700;letter-spacing:10px;
-                color:#7A1FA2;font-family:monospace;">{code}</p>
-      <p style="margin:0;font-size:13px;line-height:1.6;color:#8A90A0;">
-        Didn't sign up? Ignore this email and no account will be activated.
-        Never share this code with anyone.
-      </p>"""
-    await send(to, f"{code} is your EdvVoice confirmation code", _shell("Confirm your email", body))

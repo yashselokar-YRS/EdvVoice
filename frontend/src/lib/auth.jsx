@@ -33,18 +33,7 @@ export function AuthProvider({ children }) {
       user,
       ready,
       signIn: async (email, password) => accept(await api.login({ email, password })),
-      /**
-       * Returns either the signed-in user, or a pending marker when the
-       * server wants the address confirmed first. With verification on, no
-       * token is issued at sign-up, so there is nothing to accept yet.
-       */
-      signUp: async (payload) => {
-        const result = await api.register(payload)
-        if (result?.verification_required) return result
-        return accept(result)
-      },
-      /** A confirmed code is proof of address ownership, so it signs in. */
-      confirmCode: async (email, code) => accept(await api.verifyOtp(email, code)),
+      signUp: async (payload) => accept(await api.register(payload)),
       signOut: () => { clearToken(); localStorage.removeItem(USER_KEY); setUser(null) },
     }
   }, [user, ready])

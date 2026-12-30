@@ -32,15 +32,11 @@ python-dotenv>=1.0
 # PostgreSQL driver (unused when DATABASE_URL points at SQLite)
 psycopg[binary]>=3.2.10
 
-# --- Machine learning ------------------------------------------------------
-# Runs the trained complaint classifier in ml/model/classifier.joblib.
-# Only these two are needed to PREDICT — pandas is used solely by
-# train_model.py, so it is deliberately left out to keep the build fast and
-# the memory footprint small on a 512MB instance.
-# services/nlp.py still falls back to keyword rules if either is missing,
-# so a failed install degrades the app rather than breaking it.
-scikit-learn>=1.5
-joblib>=1.4
-
-# Training only (not installed in production):
-#   pip install pandas
+# --- Machine learning (OPTIONAL) -------------------------------------------
+# Only needed to TRAIN or USE the complaint classifier in ml/.
+# The API runs fine without these — services/nlp.py falls back to its
+# keyword rules when scikit-learn or the model file is missing.
+#   pip install scikit-learn pandas joblib
+# scikit-learn>=1.5
+# pandas>=2.2
+# joblib>=1.4

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Square, RotateCcw, Play, Pause, LoaderCircle, FileText } from 'lucide-react'
-import { api } from '../lib/api'
+import { Mic, Square, RotateCcw, Play, Pause } from 'lucide-react'
 
 const MAX_SECONDS = 180
 
@@ -23,7 +22,6 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
   const [audioUrl, setAudioUrl] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState('')
-  const [transcribing, setTranscribing] = useState(false)
 
   const recognitionRef = useRef(null)
   const recorderRef = useRef(null)
@@ -31,55 +29,14 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
   const timerRef = useRef(null)
   const audioRef = useRef(null)
   const finalRef = useRef('')
-  const interimRef = useRef('')
-  const blobRef = useRef(null)
-  // State is stale inside the recognition callbacks, which outlive the render
-  // that created them, so the restart logic reads this instead.
-  const wantedRef = useRef(false)
-  const heardRef = useRef(false)
 
   useEffect(() => () => stopEverything(), [])
 
   function stopEverything() {
-    wantedRef.current = false
     clearInterval(timerRef.current)
     try { recognitionRef.current?.stop() } catch { /* already stopped */ }
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
     recorderRef.current?.stream?.getTracks().forEach((t) => t.stop())
-  }
-
-  /**
-   * Transcribe the recording on the server.
-   *
-   * This is what makes voice work at all in Firefox, and on any Chrome
-   * whose speech service cannot be reached. The student never has to know
-   * which route produced their words.
-   */
-  async function transcribeOnServer(blob) {
-    if (!blob || !blob.size) return
-    setTranscribing(true)
-    setError('')
-    try {
-      const { transcript: text } = await api.transcribeAudio(blob)
-      if (text) {
-        finalRef.current = `${text.trim()} `
-        onTranscript(finalRef.current)
-      }
-    } catch (err) {
-      setError(`${err.message} Your audio is saved — type the complaint in the review box.`)
-    } finally {
-      setTranscribing(false)
-    }
-  }
-
-  /** Keep whatever has been heard so far, finalised or not. */
-  function commitInterim() {
-    const pending = interimRef.current.trim()
-    if (!pending) return
-    finalRef.current += `${pending} `
-    interimRef.current = ''
-    setInterim('')
-    onTranscript(finalRef.current)
   }
 
   async function start() {
@@ -101,21 +58,34 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
       const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
       setAudioUrl(URL.createObjectURL(blob))
       onAudio?.(blob)
-      blobRef.current = blob
       stream.getTracks().forEach((t) => t.stop())
-      // The browser gets first go because it is instant. If it produced
-      // nothing, the recording is all we have, so send it to the server.
-      if (!finalRef.current.trim()) transcribeOnServer(blob)
     }
     recorder.start()
     recorderRef.current = recorder
 
     if (SpeechRecognition) {
-      heardRef.current = false
-      wantedRef.current = true
-      startRecognition()
+      const recognition = new SpeechRecognition()
+      recognition.lang = LANGUAGE
+      recognition.continuous = true
+      recognition.interimResults = true
+      recognition.onresult = (event) => {
+        let live = ''
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const chunk = event.results[i][0].transcript
+          if (event.results[i].isFinal) finalRef.current += `${chunk.trim()} `
+          else live += chunk
+        }
+        setInterim(live)
+        onTranscript(finalRef.current)
+      }
+      recognition.onerror = (e) => {
+        if (e.error === 'no-speech') return
+        setError('Live transcription stopped, but the audio is still recording.')
+      }
+      recognition.start()
+      recognitionRef.current = recognition
     } else {
-      setError('This browser cannot transcribe live. The audio is still recorded — type the details in the review box.')
+      setError('This browser cannot transcribe live. The audio is recorded — type the details below.')
     }
 
     setSeconds(0)
@@ -128,82 +98,15 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
     }, 1000)
   }
 
-  /**
-   * Chrome ends a recognition session on its own after a short silence, even
-   * with continuous = true, and simply stops transcribing from then on. So
-   * every session is restarted for as long as the student is still recording.
-   */
-  function startRecognition() {
-    const recognition = new SpeechRecognition()
-    recognition.lang = LANGUAGE
-    recognition.continuous = true
-    recognition.interimResults = true
-
-    recognition.onresult = (event) => {
-      let live = ''
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const chunk = event.results[i][0].transcript
-        if (event.results[i].isFinal) finalRef.current += `${chunk.trim()} `
-        else live += chunk
-      }
-      heardRef.current = true
-      interimRef.current = live
-      setInterim(live)
-      onTranscript(finalRef.current)
-    }
-
-    recognition.onerror = (e) => {
-      // Silence is not a failure — the restart below picks it back up.
-      if (e.error === 'no-speech' || e.error === 'aborted') return
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        wantedRef.current = false
-        setError('Chrome blocked the microphone for transcription. Allow it from the icon in the address bar, then record again.')
-        return
-      }
-      if (e.error === 'network') {
-        wantedRef.current = false
-        setError('Transcription needs an internet connection — Chrome sends the audio to Google. The audio is still recorded; type the details in the review box.')
-        return
-      }
-      wantedRef.current = false
-      setError(`Live transcription stopped (${e.error}). The audio is still recorded — type the details in the review box.`)
-    }
-
-    recognition.onend = () => {
-      commitInterim()
-      if (!wantedRef.current) return
-      try {
-        recognition.start()
-      } catch {
-        // Chrome refuses a restart that lands too soon; try once more.
-        setTimeout(() => { if (wantedRef.current) { try { recognition.start() } catch { /* give up */ } } }, 250)
-      }
-    }
-
-    try {
-      recognition.start()
-      recognitionRef.current = recognition
-    } catch {
-      setError('Live transcription could not start. The audio is still recorded — type the details in the review box.')
-    }
-  }
-
   function stop() {
-    commitInterim()          // never throw away what was heard
     stopEverything()
     setRecording(false)
     setInterim('')
-    // Nothing is said about the browser failing to transcribe: the server
-    // is about to try, and a warning the student cannot act on is noise.
   }
 
   function reset() {
-    stopEverything()
-    setRecording(false)
-    setError('')
+    stop()
     finalRef.current = ''
-    interimRef.current = ''
-    setInterim('')
     setSeconds(0)
     setAudioUrl(null)
     onTranscript('')
@@ -222,11 +125,7 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
 
       <div className="flex flex-col items-center py-4">
         <h3 className="text-xl font-semibold text-ink">
-          {recording
-            ? 'Listening…'
-            : transcribing
-              ? 'Writing it out…'
-              : audioUrl ? 'Recording saved' : 'Tap to start recording'}
+          {recording ? 'Listening…' : audioUrl ? 'Recording saved' : 'Tap to start recording'}
         </h3>
 
         <div className="relative my-7">
@@ -252,13 +151,6 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
 
         {interim && <p className="mt-4 max-w-lg text-center text-sm italic text-ink-mute">{interim}</p>}
 
-        {transcribing && (
-          <p className="mt-4 inline-flex items-center gap-2 text-sm text-purple-600">
-            <LoaderCircle className="h-4 w-4 animate-spin" />
-            Transcribing your recording — a few seconds.
-          </p>
-        )}
-
         {audioUrl && !recording && (
           <div className="mt-6 flex items-center gap-3">
             <audio ref={audioRef} src={audioUrl} onEnded={() => setPlaying(false)} className="hidden" />
@@ -272,14 +164,6 @@ export default function VoiceRecorder({ transcript, onTranscript, onAudio }) {
             >
               {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {playing ? 'Pause' : 'Play back'}
-            </button>
-            <button
-              type="button"
-              onClick={() => transcribeOnServer(blobRef.current)}
-              disabled={transcribing}
-              className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-purple-600 hover:bg-purple-50 disabled:opacity-50"
-            >
-              <FileText className="h-4 w-4" /> Transcribe again
             </button>
             <button
               type="button"

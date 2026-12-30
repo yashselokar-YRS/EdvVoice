@@ -44,11 +44,6 @@ class ForgotPasswordIn(BaseModel):
     email: EmailStr
 
 
-class VerifyOtpIn(BaseModel):
-    email: EmailStr
-    code: str = Field(min_length=4, max_length=10)
-
-
 class ResetPasswordIn(BaseModel):
     token: str
     password: str = Field(min_length=8, max_length=128)

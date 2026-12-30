@@ -1,0 +1,2 @@
+# The trained model is a build artifact — regenerate it with train_model.py
+model/*.joblib
