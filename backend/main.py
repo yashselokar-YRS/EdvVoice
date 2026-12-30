@@ -76,6 +76,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+<<<<<<< HEAD
 @app.get("/health")
 def health_check():
     return {
@@ -83,6 +84,8 @@ def health_check():
         "message": "EdVoice backend is running"
     }
 
+=======
+>>>>>>> 181bc5b364d8d0d6706f37b6eb4d9c7c92b9bad8
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
